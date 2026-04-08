@@ -2,6 +2,14 @@
 const cityInput = document.getElementById('city-input');
 const statusEl = document.getElementById('status');
 const resultsEl = document.getElementById('results');
+const paginationEl = document.getElementById('pagination');
+const prevPageBtn = document.getElementById('prev-page');
+const nextPageBtn = document.getElementById('next-page');
+const pageInfoEl = document.getElementById('page-info');
+
+const PAGE_SIZE = 5;
+let allRestaurants = [];
+let currentPage = 1;
 
 function setStatus(message) {
   statusEl.textContent = message;
@@ -11,11 +19,26 @@ function clearResults() {
   resultsEl.innerHTML = '';
 }
 
-function renderResults(restaurants) {
+function updatePagination() {
+  const totalPages = Math.ceil(allRestaurants.length / PAGE_SIZE);
+
+  if (allRestaurants.length <= PAGE_SIZE) {
+    paginationEl.classList.add('hidden');
+    return;
+  }
+
+  paginationEl.classList.remove('hidden');
+  prevPageBtn.disabled = currentPage <= 1;
+  nextPageBtn.disabled = currentPage >= totalPages;
+  pageInfoEl.textContent = `Page ${currentPage} of ${totalPages}`;
+}
+
+function renderResults(restaurants, totalCount) {
   clearResults();
 
   if (!restaurants.length) {
     setStatus('No restaurants found for that city in the current search scope.');
+    paginationEl.classList.add('hidden');
     return;
   }
 
@@ -47,7 +70,15 @@ function renderResults(restaurants) {
     resultsEl.appendChild(item);
   });
 
-  setStatus(`Found ${restaurants.length} restaurant(s).`);
+  setStatus(`Found ${totalCount} restaurant(s). Showing ${restaurants.length} on this page.`);
+  updatePagination();
+}
+
+function renderCurrentPage() {
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const end = start + PAGE_SIZE;
+  const pageItems = allRestaurants.slice(start, end);
+  renderResults(pageItems, allRestaurants.length);
 }
 
 form.addEventListener('submit', async (event) => {
@@ -57,11 +88,13 @@ form.addEventListener('submit', async (event) => {
   if (!city) {
     setStatus('Please enter a city.');
     clearResults();
+    paginationEl.classList.add('hidden');
     return;
   }
 
   setStatus('Searching...');
   clearResults();
+  paginationEl.classList.add('hidden');
 
   try {
     const response = await fetch(`/api/restaurants?city=${encodeURIComponent(city)}`);
@@ -71,9 +104,29 @@ form.addEventListener('submit', async (event) => {
       throw new Error(payload.error || 'Failed to fetch restaurants.');
     }
 
-    renderResults(payload.restaurants || []);
+    allRestaurants = payload.restaurants || [];
+    currentPage = 1;
+    renderCurrentPage();
   } catch (error) {
     clearResults();
+    paginationEl.classList.add('hidden');
     setStatus(error.message || 'An error occurred.');
   }
+});
+
+prevPageBtn.addEventListener('click', () => {
+  if (currentPage <= 1) {
+    return;
+  }
+  currentPage -= 1;
+  renderCurrentPage();
+});
+
+nextPageBtn.addEventListener('click', () => {
+  const totalPages = Math.ceil(allRestaurants.length / PAGE_SIZE);
+  if (currentPage >= totalPages) {
+    return;
+  }
+  currentPage += 1;
+  renderCurrentPage();
 });
